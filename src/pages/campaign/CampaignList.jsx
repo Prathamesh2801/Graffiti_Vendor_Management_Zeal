@@ -235,7 +235,7 @@ export default function CampaignList() {
       Name: c.name,
       State: c.state,
       Walls: c.walls,
-      "Walls Done": c.currentWalls ?? "",
+      "Walls Completed": c.currentWalls ?? "",
       "Start Date": c.startDate,
       "End Date": c.endDate,
       "Assigned Users": (c.assignedUsers || []).join(", "),

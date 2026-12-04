@@ -73,9 +73,16 @@ export default function ViewCampaignModal({
             />
             <InfoCard
               icon={<LayoutGrid size={14} />}
-              label={c.currentWalls != null ? "Walls Done" : "Walls"}
-              value={c.currentWalls != null ? `${c.currentWalls} / ${c.walls}` : c.walls}
+              label="Walls"
+              value={c.walls}
             />
+            {c.currentWalls != null && (
+              <InfoCard
+                icon={<LayoutGrid size={14} />}
+                label="Walls Completed"
+                value={c.currentWalls}
+              />
+            )}
             <InfoCard
               icon={<Calendar size={14} />}
               label="Start Date"

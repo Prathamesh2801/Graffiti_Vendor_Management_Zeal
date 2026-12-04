@@ -172,7 +172,7 @@ export default function CampaignTable({
                     className="px-4 py-3.5 font-medium"
                     style={{ color: "var(--color-text-primary)" }}
                   >
-                    {c.currentWalls != null ? `${c.currentWalls} / ${c.walls}` : c.walls}
+                    {c.walls}
                   </td>
                   <td
                     className="px-4 py-3.5 text-xs font-mono"
