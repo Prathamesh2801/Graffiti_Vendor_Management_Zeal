@@ -270,7 +270,7 @@ export default function Login({ type = "vendor" }) {
           </AnimatePresence>
         </div>
 
-        {isVendor && <AuthInstallHint />}
+        <AuthInstallHint vendor={isVendor} />
       </motion.div>
     </div>
   );

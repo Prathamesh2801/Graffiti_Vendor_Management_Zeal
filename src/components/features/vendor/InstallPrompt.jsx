@@ -64,18 +64,18 @@ const InAppText = () => (
 );
 
 // ─── Bottom install card (inside the logged-in app, all roles) ───────────────
-// Vendors: shows automatically unless snoozed ("Not now" = 3 days), never once installed,
-// and once after the first submission. Admins/clients (mostly desktop): only on demand from
-// the menu's "Install app"; it never pops up by itself for them.
+// Shows automatically for every role unless snoozed ("Not now" = 3 days) and never once installed.
+// Also opens on demand from the menu's "Install app", and once after a vendor's first submission.
+// `vendor` only changes the wording (phone + offline vs. desktop window).
 
 export default function InstallPrompt({ vendor = true }) {
   const [prompt, setPrompt] = useState(getPrompt);
-  const [open, setOpen] = useState(() => vendor && !!installVariant() && !isSnoozed(BANNER_SNOOZE_KEY));
+  const [open, setOpen] = useState(() => !!installVariant() && !isSnoozed(BANNER_SNOOZE_KEY));
 
   useEffect(() => {
     const onReady = () => {
       setPrompt(getPrompt());
-      if (vendor && !isSnoozed(BANNER_SNOOZE_KEY)) setOpen(true);
+      if (!isSnoozed(BANNER_SNOOZE_KEY)) setOpen(true);
     };
     const onShow = () => {
       setPrompt(getPrompt());
@@ -90,7 +90,7 @@ export default function InstallPrompt({ vendor = true }) {
       window.removeEventListener(PWA_SHOW_EVENT, onShow);
       window.removeEventListener("appinstalled", onInstalled);
     };
-  }, [vendor]);
+  }, []);
 
   const variant = installVariant(); // re-evaluated each render (prompt state changes trigger it)
   const notNow = () => {
@@ -185,7 +185,7 @@ export default function InstallPrompt({ vendor = true }) {
 // storage, so signing in in Safari doesn't carry over) and in-app browsers. Android
 // installs keep the Chrome login, so it gets the dashboard card instead.
 
-export function AuthInstallHint() {
+export function AuthInstallHint({ vendor = true }) {
   const variant = installVariant();
   const [visible, setVisible] = useState(
     () => (variant === "ios" || variant === "inapp") && !isSnoozed(AUTH_HINT_SNOOZE_KEY),
@@ -202,8 +202,8 @@ export function AuthInstallHint() {
             <>
               <p className="text-sm font-semibold text-text-primary">On iPhone? Install the app first</p>
               <p className="text-xs text-text-secondary mt-0.5 leading-snug">
-                Add it to your Home Screen, then sign in from there. Your login and offline work stay in
-                the app.
+                Add it to your Home Screen, then sign in from there.{" "}
+                {vendor ? "Your login and offline work stay in the app." : "Your login stays in the app."}
               </p>
               <button
                 type="button"
