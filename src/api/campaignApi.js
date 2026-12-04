@@ -38,6 +38,10 @@ export const updateCampaign = async (data) => {
     ...(data.endDate && { End_Date: data.endDate }),
     ...(data.state && { State: data.state }),
     ...(data.walls !== undefined && data.walls !== "" && { Number_of_Walls: data.walls }),
+    // Hand-entered "walls done" (Admin). 0 is valid, "" clears it (null), leaving it out keeps it.
+    ...(data.currentWalls !== undefined && {
+      Current_Number_of_Walls: data.currentWalls === "" ? null : Number(data.currentWalls),
+    }),
     ...(data.assignedUsers && {
       Assigned_Users: JSON.stringify(data.assignedUsers),
     }),

@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import * as XLSX from "xlsx";
 import { saveAs } from "file-saver";
 import toast from "react-hot-toast";
+import { apiError } from "../../api/api";
 import {
   Plus,
   Pencil,
@@ -208,8 +209,8 @@ export default function UserAuth() {
         fetchUsers();
         closeModal();
       } else toast.error(res.Message || "Failed to add user");
-    } catch {
-      toast.error("Failed to add user");
+    } catch (err) {
+      toast.error(apiError(err, "Failed to add user"));
     }
   };
 
@@ -233,8 +234,8 @@ export default function UserAuth() {
         fetchUsers();
         closeModal();
       } else toast.error(res.Message || "Update failed");
-    } catch {
-      toast.error("Update failed");
+    } catch (err) {
+      toast.error(apiError(err, "Update failed"));
     }
   };
   const handleDelete = async (username) => {
@@ -246,8 +247,8 @@ export default function UserAuth() {
         fetchUsers();
         setDeleteConfirm(null);
       } else toast.error(res.Message || "Delete failed");
-    } catch {
-      toast.error("Delete failed");
+    } catch (err) {
+      toast.error(apiError(err, "Delete failed"));
     }
   };
 

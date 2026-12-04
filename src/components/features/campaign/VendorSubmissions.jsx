@@ -6,6 +6,7 @@ import {
   updateSubmissionStatus,
   updateImageStatus,
 } from "../../../api/submissionApi";
+import { apiError } from "../../../api/api";
 import { getUserFromStorage } from "../../../utils/userRoleLocalStorage";
 import { imageUrl } from "../../../utils/imageUrl";
 import { exportSubmissionsToExcel } from "../../../utils/exportSubmissions";
@@ -60,9 +61,27 @@ const STATUS_META = {
     cardBorder: "rgba(247,201,72,0.25)",
     strip: "var(--color-warning)",
   },
+  // Admin-only final step: clients and the public map show only Completed walls.
+  Completed: {
+    badge: {
+      bg: "rgba(10,184,168,0.12)",
+      color: "#078a7e",
+      border: "rgba(10,184,168,0.35)",
+    },
+    dot: "var(--color-complement)",
+    btn: {
+      bg: "rgba(10,184,168,0.12)",
+      color: "#078a7e",
+      border: "rgba(10,184,168,0.35)",
+      hoverBg: "rgba(10,184,168,0.25)",
+    },
+    cardBorder: "rgba(10,184,168,0.3)",
+    strip: "var(--color-complement)",
+  },
 };
 
-const STATUS_OPTIONS = ["Approved", "Rejected", "Pending"];
+const WALL_STATUSES = ["Approved", "Rejected", "Pending", "Completed"];
+const IMAGE_STATUSES = ["Approved", "Rejected", "Pending"]; // images are never "Completed"
 
 // ─── Status Badge ─────────────────────────────────────────────────────────────
 function StatusBadge({ status }) {
@@ -189,8 +208,8 @@ function SubmissionCard({
         toast.success(`Marked as ${newStatus}`);
         onUpdateSubmission(record.ID, newStatus);
       } else toast.error(res.Message || "Update failed");
-    } catch {
-      toast.error("Failed to update");
+    } catch (err) {
+      toast.error(apiError(err, "Failed to update"));
     } finally {
       setUpdatingSub(false);
     }
@@ -208,8 +227,8 @@ function SubmissionCard({
         toast.success(`Image #${img.ID} → ${newStatus}`);
         onUpdateImage(record.ID, img.ID, newStatus);
       } else toast.error(res.Message || "Update failed");
-    } catch {
-      toast.error("Failed to update image");
+    } catch (err) {
+      toast.error(apiError(err, "Failed to update image"));
     } finally {
       setUpdatingImgId(null);
     }
@@ -358,7 +377,7 @@ function SubmissionCard({
             <div className="hidden sm:flex flex-col items-end gap-2 flex-shrink-0">
               {isAdmin && (
                 <div className="flex gap-1.5 flex-wrap justify-end">
-                  {STATUS_OPTIONS.filter((s) => s !== record.Status).map(
+                  {WALL_STATUSES.filter((s) => s !== record.Status).map(
                     (s) => (
                       <StatusBtn
                         key={s}
@@ -410,7 +429,7 @@ function SubmissionCard({
             {/* Admin status buttons — full-width row on mobile */}
             {isAdmin && (
               <div className="flex gap-1.5 flex-wrap">
-                {STATUS_OPTIONS.filter((s) => s !== record.Status).map((s) => (
+                {WALL_STATUSES.filter((s) => s !== record.Status).map((s) => (
                   <StatusBtn
                     key={s}
                     status={s}
@@ -516,7 +535,7 @@ function SubmissionCard({
                       {/* Admin per-image status buttons */}
                       {isAdmin && (
                         <div className="flex gap-1 mt-1.5 flex-wrap">
-                          {STATUS_OPTIONS.filter((s) => s !== img.Status).map(
+                          {IMAGE_STATUSES.filter((s) => s !== img.Status).map(
                             (s) => (
                               <StatusBtn
                                 key={s}
@@ -568,7 +587,7 @@ function StatCard({ label, value, accentColor, loading }) {
 }
 
 // ─── Floating Bulk Bar ────────────────────────────────────────────────────────
-function BulkBar({ count, onApproveAll, onRejectAll, onClear, loading }) {
+function BulkBar({ count, onApproveAll, onRejectAll, onCompleteAll, onClear, loading }) {
   return (
     <motion.div
       initial={{ y: 72, opacity: 0 }}
@@ -608,6 +627,18 @@ function BulkBar({ count, onApproveAll, onRejectAll, onClear, loading }) {
         }}
       >
         ✕ Reject
+      </button>
+      <button
+        onClick={onCompleteAll}
+        disabled={loading}
+        className="flex-1 sm:flex-none px-3 sm:px-4 py-1.5 rounded-xl text-xs sm:text-sm font-semibold border cursor-pointer transition-all disabled:opacity-50 text-center"
+        style={{
+          background: "rgba(10,184,168,0.2)",
+          color: "#0ab8a8",
+          borderColor: "rgba(10,184,168,0.35)",
+        }}
+      >
+        ★ Complete
       </button>
       <button
         onClick={onClear}
@@ -691,10 +722,11 @@ export default function VendorSubmissions({ campaign, onBack }) {
           ? {
               ...r,
               Status: newStatus,
-              Campaign_Images: r.Campaign_Images.map((img) => ({
-                ...img,
-                Status: newStatus,
-              })),
+              // Images have no "Completed" status; keep theirs.
+              Campaign_Images:
+                newStatus === "Completed"
+                  ? r.Campaign_Images
+                  : r.Campaign_Images.map((img) => ({ ...img, Status: newStatus })),
             }
           : r,
       ),
@@ -719,6 +751,7 @@ export default function VendorSubmissions({ campaign, onBack }) {
     approved: records.filter((r) => r.Status === "Approved").length,
     rejected: records.filter((r) => r.Status === "Rejected").length,
     pending: records.filter((r) => r.Status === "Pending").length,
+    completed: records.filter((r) => r.Status === "Completed").length,
     images: records.reduce((s, r) => s + (r.Campaign_Images?.length || 0), 0),
   };
 
@@ -805,6 +838,7 @@ export default function VendorSubmissions({ campaign, onBack }) {
     setBulkLoading(true);
     const okIds = [];
     let failed = 0;
+    let reason = "";
     for (const id of selectedVisible) {
       try {
         const res = await updateSubmissionStatus({
@@ -812,9 +846,13 @@ export default function VendorSubmissions({ campaign, onBack }) {
           status: newStatus,
         });
         if (res.Status) okIds.push(id);
-        else failed++;
-      } catch {
+        else {
+          failed++;
+          reason = res.Message || reason;
+        }
+      } catch (err) {
         failed++;
+        reason = apiError(err, reason);
       }
     }
     if (okIds.length)
@@ -822,7 +860,9 @@ export default function VendorSubmissions({ campaign, onBack }) {
         `${okIds.length} submission${okIds.length !== 1 ? "s" : ""} marked ${newStatus}`,
       );
     if (failed)
-      toast.error(`${failed} update${failed !== 1 ? "s" : ""} failed`);
+      toast.error(
+        `${failed} update${failed !== 1 ? "s" : ""} failed${reason ? `: ${reason}` : ""}`,
+      );
     clearSelect();
     await confirmSaved(okIds, newStatus);
     setBulkLoading(false);
@@ -1032,7 +1072,7 @@ export default function VendorSubmissions({ campaign, onBack }) {
           <motion.div
             initial={{ opacity: 0, y: -8 }}
             animate={{ opacity: 1, y: 0 }}
-            className="grid grid-cols-2 sm:grid-cols-5 gap-2 sm:gap-3 mb-4 sm:mb-6"
+            className="grid grid-cols-2 sm:grid-cols-6 gap-2 sm:gap-3 mb-4 sm:mb-6"
           >
             <StatCard
               label="Total"
@@ -1056,6 +1096,12 @@ export default function VendorSubmissions({ campaign, onBack }) {
               label="Pending"
               value={stats.pending}
               accentColor="#8a6800"
+              loading={loading}
+            />
+            <StatCard
+              label="Completed"
+              value={stats.completed}
+              accentColor="var(--color-complement)"
               loading={loading}
             />
             <StatCard
@@ -1087,13 +1133,13 @@ export default function VendorSubmissions({ campaign, onBack }) {
                 className="text-[10px] uppercase tracking-widest font-semibold"
                 style={{ color: "var(--color-text-muted)" }}
               >
-                Total Submissions
+                Completed Walls
               </div>
               <div
                 className="text-sm truncate hidden sm:block"
                 style={{ color: "var(--color-text-secondary)" }}
               >
-                Wall submissions received for this campaign
+                Finished walls with their approved photos
               </div>
             </div>
             <div
@@ -1135,20 +1181,23 @@ export default function VendorSubmissions({ campaign, onBack }) {
           </div>
 
           {/* Status / vendor filters — 2-col grid on mobile */}
-          <div className="grid grid-cols-2 sm:flex gap-2 sm:gap-3">
-            <select
-              value={filterStatus}
-              onChange={(e) => setFilterStatus(e.target.value)}
-              className="px-3 sm:px-4 py-2.5 rounded-xl text-sm cursor-pointer outline-none"
-              style={inputStyle}
-            >
-              <option value="All">All Status</option>
-              {STATUS_OPTIONS.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
+          <div className={`grid ${isAdmin ? "grid-cols-2" : "grid-cols-1"} sm:flex gap-2 sm:gap-3`}>
+            {/* Clients only receive Completed walls, so a status filter would be noise. */}
+            {isAdmin && (
+              <select
+                value={filterStatus}
+                onChange={(e) => setFilterStatus(e.target.value)}
+                className="px-3 sm:px-4 py-2.5 rounded-xl text-sm cursor-pointer outline-none"
+                style={inputStyle}
+              >
+                <option value="All">All Status</option>
+                {WALL_STATUSES.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+            )}
 
             <select
               value={filterUser}
@@ -1295,6 +1344,18 @@ export default function VendorSubmissions({ campaign, onBack }) {
                   ✕ Reject
                 </button>
                 <button
+                  onClick={() => bulkUpdate("Completed")}
+                  disabled={bulkLoading}
+                  className="px-3 py-1 rounded-lg text-xs font-semibold border cursor-pointer transition-all disabled:opacity-50"
+                  style={{
+                    background: STATUS_META.Completed.btn.bg,
+                    color: STATUS_META.Completed.btn.color,
+                    borderColor: STATUS_META.Completed.btn.border,
+                  }}
+                >
+                  ★ Complete
+                </button>
+                <button
                   onClick={clearSelect}
                   className="ml-auto text-xs cursor-pointer underline underline-offset-2"
                   style={{ color: "var(--color-text-muted)" }}
@@ -1383,6 +1444,7 @@ export default function VendorSubmissions({ campaign, onBack }) {
             count={selectedVisible.length}
             onApproveAll={() => bulkUpdate("Approved")}
             onRejectAll={() => bulkUpdate("Rejected")}
+            onCompleteAll={() => bulkUpdate("Completed")}
             onClear={clearSelect}
             loading={bulkLoading}
           />

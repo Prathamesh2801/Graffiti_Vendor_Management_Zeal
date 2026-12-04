@@ -4,6 +4,7 @@ import toast from "react-hot-toast";
 import { motion, AnimatePresence } from "framer-motion";
 import { CheckCircle2, UserPlus, LogIn } from "lucide-react";
 import { registerVendor } from "../../api/authApi";
+import { apiError } from "../../api/api";
 import PhoneField from "../../components/features/auth/PhoneField";
 import { AuthInstallHint, IosSteps } from "../../components/features/vendor/InstallPrompt";
 import { installVariant } from "../../utils/pwaPrompt";
@@ -47,8 +48,8 @@ export default function VendorRegister() {
       }
       setCooldown(RESEND_SECONDS);
       return true;
-    } catch {
-      toast.error("Something went wrong. Check your internet and try again.");
+    } catch (err) {
+      toast.error(apiError(err, "Something went wrong. Check your internet and try again."));
       return false;
     } finally {
       setLoading(false);

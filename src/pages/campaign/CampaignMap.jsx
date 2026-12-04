@@ -3,6 +3,10 @@ import { MapContainer, TileLayer, Marker, Popup, useMap } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { BASE_URL } from "../../../config";
+import { imageUrl } from "../../utils/imageUrl";
+
+// map.php returns only finished walls: "Completed" (new API) or "Approved" (older API).
+const isDone = (status) => status === "Completed" || status === "Approved";
 
 /* ─── Leaflet icon fix ─────────────────────────────────────────── */
 delete L.Icon.Default.prototype._getIconUrl;
@@ -153,7 +157,7 @@ export default function CampaignMap() {
     total: records.length,
     withImages: records.filter((r) => r.Campaign_Images?.length > 0).length,
     withGPS: geoRecords.length,
-    pending: records.filter((r) => r.Status !== "Approved").length,
+    photos: records.reduce((n, r) => n + (r.Campaign_Images?.length || 0), 0),
   };
 
   /* ── open record ── */
@@ -709,8 +713,8 @@ export default function CampaignMap() {
                           color: "#0ab8a8",
                         },
                         {
-                          label: "Pending",
-                          val: stats.pending,
+                          label: "Photos",
+                          val: stats.photos,
                           color: "#f7c948",
                         },
                       ].map((s) => (
@@ -870,11 +874,11 @@ export default function CampaignMap() {
                             className="cm-ppst"
                             style={{
                               background:
-                                rec.Status === "Approved"
+                                isDone(rec.Status)
                                   ? "rgba(39,174,96,.13)"
                                   : "rgba(201,42,42,.11)",
                               color:
-                                rec.Status === "Approved"
+                                isDone(rec.Status)
                                   ? "#27ae60"
                                   : "#c92a2a",
                             }}
@@ -972,13 +976,13 @@ export default function CampaignMap() {
                               key={img.ID}
                               onClick={() =>
                                 setImgModal(
-                                  `${BASE_URL}/test/${img.Wall_Image}`,
+                                  imageUrl(img.Wall_Image),
                                 )
                               }
                             >
                               <img
                                 className="cm-imgthumb"
-                                src={`${BASE_URL}/test/${img.Wall_Image}`}
+                                src={imageUrl(img.Wall_Image)}
                                 alt={`Wall Image ${img.ID}`}
                                 onError={(e) => {
                                   e.target.style.display = "none";

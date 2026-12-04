@@ -40,11 +40,14 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     setUnauthorizedHandler((message) => {
       logout();
-      // Fixed id → parallel 401s show one toast, not five.
-      toast.error(message || "Your session has ended. Please log in again.", {
-        id: "session-expired",
-        duration: 5000,
-      });
+      // Fixed id → parallel 401s show one toast, not five. The server allows one session per
+      // user, so a 401 usually means this account signed in elsewhere ("Invalid Credentials").
+      toast.error(
+        message && message !== "Invalid Credentials"
+          ? message
+          : "You were signed out: this account signed in on another device, or the session expired.",
+        { id: "session-expired", duration: 6000 },
+      );
     });
   }, [logout]);
 

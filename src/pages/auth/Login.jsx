@@ -7,6 +7,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import PhoneField from "../../components/features/auth/PhoneField";
 import { AuthInstallHint } from "../../components/features/vendor/InstallPrompt";
 import { resendOtp } from "../../api/authApi";
+import { apiError } from "../../api/api";
 import { isValidMobile, maskPhone } from "../../utils/phone";
 import { useCooldown, fmtCooldown } from "../../hooks/useCooldown";
 
@@ -84,8 +85,8 @@ export default function Login({ type = "vendor" }) {
       setForm((f) => ({ ...f, password: "" }));
       setSentTo(form.username);
       setMode("login");
-    } catch {
-      toast.error("Couldn't send the OTP. Check your internet and try again.");
+    } catch (err) {
+      toast.error(apiError(err, "Couldn't send the OTP. Check your internet and try again."));
     } finally {
       setLoading(false);
     }

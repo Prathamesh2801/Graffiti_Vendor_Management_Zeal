@@ -60,9 +60,12 @@ src/
 - PHP responses look like `{ Status: boolean, Message?, Data? | Records? | Token? }` with **PascalCase** fields
   (`Campaign_ID`, `Wall_Image`, `Created_AT`). Always check `res.Status`, not only the HTTP code. Pages map them to
   camelCase where they keep local state (see `CampaignList.fetchCampaigns`).
+- Validation errors often arrive as HTTP 400/500 with `{ Status:false, Message }`, so axios throws. In `catch`,
+  show `apiError(err, "fallback")` (`api/api.js`), which returns the server's message.
+- API docs (backend repo, LAN): `http://192.168.1.88/graffiti/`. Check its Changelog when the backend changes.
 - POST bodies are `FormData`; PUT bodies are JSON. Pass query values with `params: {}`, never string interpolation.
-- Image paths come back as `../uploads/...`. Always render them through `utils/imageUrl.js`
-  (`CampaignMap` uses a different `/test/` prefix from `map.php` and is the one exception).
+- Image paths come back as `../uploads/...` (local) or a full S3 URL. Always render them through
+  `utils/imageUrl.js`, which handles both, the public map included.
 
 ### Auth
 - The session is `localStorage.user = { username, token, role }`, with role lowercased (`admin|client|vendor`).
@@ -118,6 +121,13 @@ src/
 - Notch / Dynamic Island / home bar: `viewport-fit=cover` is on, so anything fixed or sticky to a screen edge
   must pad with `env(safe-area-inset-*)` (see Header, Sidebar, InstallPrompt, BulkBar, Toaster, CampaignMap).
   Use `100dvh`, not `100vh`, for full-screen layouts (iOS `100vh` hides content behind Safari's toolbar).
+
+### Wall statuses
+- Wall (record): `Pending → Approved / Rejected → Completed`. **Completed is Admin-only** and is what clients and
+  the public map see (clients receive only Completed walls, with their Approved images). Images only have
+  `Pending / Approved / Rejected`; marking a wall Completed doesn't change its images.
+- `Current_Number_of_Walls` ("walls done") is typed in by the Admin on the campaign edit form, not counted from uploads.
+  `""` clears it (null). `CampaignList` sends it only when it changed.
 
 ## Gotchas
 - ESLint uses `react-hooks` v7 (React Compiler rules): no setState called synchronously in an effect body, no ref

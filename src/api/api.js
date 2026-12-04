@@ -28,4 +28,9 @@ api.interceptors.response.use(
   },
 );
 
+// The PHP API sends validation errors as HTTP 4xx/500 with { Status:false, Message }, so axios
+// throws. Use this in catch blocks to show the server's message instead of a generic one.
+export const apiError = (err, fallback) =>
+  err?.response?.data?.Message || err?.response?.data?.message || fallback;
+
 export default api;

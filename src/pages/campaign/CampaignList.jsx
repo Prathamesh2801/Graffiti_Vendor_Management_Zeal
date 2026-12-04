@@ -8,6 +8,7 @@ import {
   getCampaignCodes,
 } from "../../api/campaignApi";
 import toast from "react-hot-toast";
+import { apiError } from "../../api/api";
 import { getUsers } from "../../api/userApi";
 import * as XLSX from "xlsx";
 import { saveAs } from "file-saver";
@@ -28,6 +29,7 @@ const EMPTY_FORM = {
   endDate: "",
   state: "",
   walls: "",
+  currentWalls: "", // edit only
   assignedUsers: [],
 };
 
@@ -74,6 +76,8 @@ export default function CampaignList() {
           description: c.Description,
           state: c.State,
           walls: c.Number_of_Walls,
+          currentWalls: c.Current_Number_of_Walls ?? null, // walls done, set by Admin (null = not set)
+          codePrefix: c.Code_Prefix || "",
           startDate: c.Start_Date,
           endDate: c.End_Date,
           assignedUsers: c.Assigned_Users || [],
@@ -169,6 +173,7 @@ export default function CampaignList() {
       endDate: c.endDate,
       state: c.state,
       walls: c.walls,
+      currentWalls: c.currentWalls ?? "",
       assignedUsers: c.assignedUsers || [],
     });
     setEditTarget(c);
@@ -178,15 +183,21 @@ export default function CampaignList() {
     e.preventDefault();
     setSubmitting(true);
     try {
-      const res = await createCampaign(form);
+      const { currentWalls: _unused, ...fields } = form; // not accepted on create
+      const res = await createCampaign(fields);
       if (res.Status) {
-        toast.success("Campaign created!");
+        toast.success(
+          res.First_Code
+            ? `Campaign created — wall codes ${res.First_Code} to ${res.Last_Code}`
+            : "Campaign created!",
+          { duration: 5000 },
+        );
         setShowCreateModal(false);
         setForm(EMPTY_FORM);
         fetchCampaigns();
       } else toast.error(res.Message || "Failed to create");
-    } catch {
-      toast.error("Failed to create campaign");
+    } catch (err) {
+      toast.error(apiError(err, "Failed to create campaign"));
     } finally {
       setSubmitting(false);
     }
@@ -196,15 +207,21 @@ export default function CampaignList() {
     e.preventDefault();
     setSubmitting(true);
     try {
-      const res = await updateCampaign({ id: editTarget.id, ...form });
+      // Send "walls done" only when it changed, so older APIs without the field are unaffected.
+      const { currentWalls, ...fields } = form;
+      const wallsDoneChanged = String(currentWalls) !== String(editTarget.currentWalls ?? "");
+      const res = await updateCampaign({
+        id: editTarget.id,
+        ...fields,
+        ...(wallsDoneChanged && { currentWalls }),
+      });
       if (res.Status) {
         toast.success("Campaign updated!");
         setEditTarget(null);
         fetchCampaigns();
       } else toast.error(res.Message || "Failed to update");
     } catch (err) {
-      console.log("Update Error:", err.response?.data || err);
-      toast.error("Failed to update campaign");
+      toast.error(apiError(err, "Failed to update campaign"));
     } finally {
       setSubmitting(false);
     }
@@ -218,8 +235,8 @@ export default function CampaignList() {
         setDeleteTarget(null);
         fetchCampaigns();
       } else toast.error(res.Message || "Failed to delete");
-    } catch {
-      toast.error("Failed to delete campaign");
+    } catch (err) {
+      toast.error(apiError(err, "Failed to delete campaign"));
     }
   };
 
@@ -228,6 +245,7 @@ export default function CampaignList() {
       Name: c.name,
       State: c.state,
       Walls: c.walls,
+      "Walls Done": c.currentWalls ?? "",
       "Start Date": c.startDate,
       "End Date": c.endDate,
       "Assigned Users": (c.assignedUsers || []).join(", "),
@@ -257,8 +275,8 @@ export default function CampaignList() {
       } else {
         toast.error("No codes found for this campaign");
       }
-    } catch {
-      toast.error("Failed to fetch campaign codes");
+    } catch (err) {
+      toast.error(apiError(err, "Failed to fetch campaign codes"));
     }
   };
 

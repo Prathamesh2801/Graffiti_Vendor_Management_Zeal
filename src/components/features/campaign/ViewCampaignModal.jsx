@@ -73,8 +73,8 @@ export default function ViewCampaignModal({
             />
             <InfoCard
               icon={<LayoutGrid size={14} />}
-              label="Walls"
-              value={c.walls}
+              label={c.currentWalls != null ? "Walls Done" : "Walls"}
+              value={c.currentWalls != null ? `${c.currentWalls} / ${c.walls}` : c.walls}
             />
             <InfoCard
               icon={<Calendar size={14} />}
@@ -88,6 +88,14 @@ export default function ViewCampaignModal({
               value={c.endDate}
               mono
             />
+            {c.codePrefix && (
+              <InfoCard
+                icon={<LayoutGrid size={14} />}
+                label="Wall Code Prefix"
+                value={c.codePrefix}
+                mono
+              />
+            )}
           </div>
 
           {/* Assigned Users */}

@@ -37,6 +37,12 @@ const STATUS = {
     text: "#a62e06",
     dot: "#c92a2a",
   },
+  Completed: {
+    bg: "rgba(10,184,168,0.1)",
+    border: "rgba(10,184,168,0.35)",
+    text: "#078a7e",
+    dot: "#0ab8a8",
+  },
   Failed: {
     bg: "rgba(201,42,42,0.1)",
     border: "rgba(201,42,42,0.3)",
@@ -175,7 +181,9 @@ function RecordCard({ record, index, onEdit, onSubmit, onAddImages }) {
           className="h-1 w-full"
           style={{
             background:
-              overallStatus === "Approved"
+              overallStatus === "Completed"
+                ? "var(--color-complement)"
+                : overallStatus === "Approved"
                 ? "var(--color-success)"
                 : overallStatus === "Rejected"
                   ? "var(--color-error)"
@@ -577,7 +585,6 @@ export default function SubmissionList({
   const combinedRecords = [...offlineRecords, ...records];
   const hasAny = combinedRecords.length > 0;
 
-  const statuses = ["All", "Pending", "Approved", "Rejected"];
   const filtered =
     filter === "All"
       ? combinedRecords
@@ -588,6 +595,8 @@ export default function SubmissionList({
     acc[r.Status] = (acc[r.Status] || 0) + 1;
     return acc;
   }, {});
+  // "Completed" (admin's final step) only appears once a wall reaches it — keeps the tabs fitting on phones.
+  const statuses = ["All", "Pending", "Approved", "Rejected", ...(counts.Completed ? ["Completed"] : [])];
 
   return (
     <div className="flex flex-col gap-5">
@@ -611,6 +620,9 @@ export default function SubmissionList({
               count: counts.Rejected || 0,
               color: "var(--color-error)",
             },
+            ...(counts.Completed
+              ? [{ label: "Completed", count: counts.Completed, color: "var(--color-complement)" }]
+              : []),
           ].map((s) => (
             <div
               key={s.label}

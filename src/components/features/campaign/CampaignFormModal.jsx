@@ -114,6 +114,21 @@ export default function CampaignFormModal({
               </Field>
             </div>
 
+            {/* Edit only: entered by hand, not counted from uploads. Empty = not set. */}
+            {isEdit && (
+              <Field label="Walls Completed">
+                <input
+                  type="number"
+                  name="currentWalls"
+                  placeholder="Not set"
+                  min="0"
+                  max={form.walls || undefined}
+                  value={form.currentWalls}
+                  onChange={handleChange}
+                />
+              </Field>
+            )}
+
             <Field label="Assign Users">
               <Select
                 options={users}
