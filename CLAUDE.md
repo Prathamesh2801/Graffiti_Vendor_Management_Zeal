@@ -126,8 +126,9 @@ src/
 - Wall (record): `Pending → Approved / Rejected → Completed`. **Completed is Admin-only** and is what clients and
   the public map see (clients receive only Completed walls, with their Approved images). Images only have
   `Pending / Approved / Rejected`; marking a wall Completed doesn't change its images.
-- `Current_Number_of_Walls` ("walls done") is typed in by the Admin on the campaign edit form, not counted from uploads.
-  `""` clears it (null). `CampaignList` sends it only when it changed.
+- `Current_Number_of_Walls` ("walls completed") is typed in by the Admin, not counted from uploads, using the
+  `WallsProgress` card on the submissions page (−/+ and Save). Clients see the same card read-only, as a progress bar.
+  `""` clears it (null).
 
 ## Gotchas
 - ESLint uses `react-hooks` v7 (React Compiler rules): no setState called synchronously in an effect body, no ref

@@ -7,6 +7,7 @@ import {
   updateImageStatus,
 } from "../../../api/submissionApi";
 import { apiError } from "../../../api/api";
+import { getCampaigns, updateCampaign } from "../../../api/campaignApi";
 import { getUserFromStorage } from "../../../utils/userRoleLocalStorage";
 import { imageUrl } from "../../../utils/imageUrl";
 import { exportSubmissionsToExcel } from "../../../utils/exportSubmissions";
@@ -586,6 +587,159 @@ function StatCard({ label, value, accentColor, loading }) {
   );
 }
 
+// ─── Walls completed (Current_Number_of_Walls) ───────────────────────────────
+// Typed in by the Admin, not counted from uploads. Clients see it as a progress bar.
+// Remount with key={saved value} so the input resets after a save / refetch.
+function WallsProgress({ info, isAdmin, onSaved }) {
+  const target = Number(info.Number_of_Walls) || 0;
+  const saved = info.Current_Number_of_Walls; // null = not set yet
+  const [value, setValue] = useState(saved ?? "");
+  const [saving, setSaving] = useState(false);
+
+  const shown = value === "" ? 0 : Number(value);
+  const pct = target ? Math.min(100, Math.round((shown / target) * 100)) : 0;
+  const dirty = String(value) !== String(saved ?? "");
+  const clamp = (n) => Math.max(0, Math.min(target || 100000, n));
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      const res = await updateCampaign({ id: info.ID, currentWalls: value });
+      if (!res.Status) {
+        toast.error(res.Message || "Couldn't save");
+        return;
+      }
+      toast.success(
+        value === "" ? "Walls completed cleared" : `Client now sees ${value} / ${target} walls completed`,
+      );
+      onSaved(value === "" ? null : Number(value));
+    } catch (err) {
+      toast.error(apiError(err, "Couldn't save"));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const stepBtn =
+    "w-9 h-9 rounded-xl border text-lg font-bold cursor-pointer transition-all disabled:opacity-40 disabled:cursor-not-allowed";
+  const stepStyle = {
+    background: "var(--color-bg-secondary)",
+    borderColor: "var(--color-border)",
+    color: "var(--color-text-primary)",
+  };
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: -8 }}
+      animate={{ opacity: 1, y: 0 }}
+      className="rounded-2xl px-4 sm:px-6 py-4 mb-4 sm:mb-6"
+      style={{
+        background: "var(--color-bg-card)",
+        border: "1px solid var(--color-border)",
+        borderLeft: "4px solid var(--color-complement)",
+      }}
+    >
+      <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4">
+        <div className="flex items-center gap-3 min-w-0 flex-1">
+          <div
+            className="w-11 h-11 rounded-xl flex items-center justify-center text-xl flex-shrink-0"
+            style={{ background: "rgba(10,184,168,0.12)" }}
+          >
+            🧱
+          </div>
+          <div className="min-w-0">
+            <div
+              className="text-[10px] uppercase tracking-widest font-semibold"
+              style={{ color: "var(--color-text-muted)" }}
+            >
+              Walls Completed{isAdmin && " · shown to client"}
+            </div>
+            <div className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
+              {saved == null && isAdmin
+                ? "Not set yet — clients don't see a progress figure"
+                : `${pct}% of the ${target}-wall target`}
+            </div>
+          </div>
+          {!isAdmin && (
+            <div
+              className="ml-auto text-3xl sm:text-4xl font-bold leading-none whitespace-nowrap"
+              style={{ fontFamily: "var(--font-display)", color: "var(--color-text-primary)" }}
+            >
+              {shown}
+              <span className="text-lg" style={{ color: "var(--color-text-muted)" }}>
+                {" "}/ {target}
+              </span>
+            </div>
+          )}
+        </div>
+
+        {isAdmin && (
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              aria-label="One less"
+              className={stepBtn}
+              style={stepStyle}
+              disabled={saving || shown <= 0}
+              onClick={() => setValue(clamp(shown - 1))}
+            >
+              −
+            </button>
+            <input
+              type="number"
+              inputMode="numeric"
+              min="0"
+              max={target || undefined}
+              placeholder="—"
+              aria-label="Walls completed"
+              value={value}
+              onChange={(e) => setValue(e.target.value === "" ? "" : clamp(Number(e.target.value)))}
+              className="w-20 h-9 rounded-xl border text-center font-bold outline-none"
+              style={{
+                background: "var(--color-bg)",
+                borderColor: "var(--color-border)",
+                color: "var(--color-text-primary)",
+              }}
+            />
+            <button
+              type="button"
+              aria-label="One more"
+              className={stepBtn}
+              style={stepStyle}
+              disabled={saving || (target > 0 && shown >= target)}
+              onClick={() => setValue(clamp(shown + 1))}
+            >
+              +
+            </button>
+            <span className="text-sm font-semibold" style={{ color: "var(--color-text-muted)" }}>
+              / {target}
+            </span>
+            <button
+              type="button"
+              onClick={save}
+              disabled={!dirty || saving}
+              className="h-9 px-4 rounded-xl text-sm font-semibold text-white cursor-pointer transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+              style={{ background: "var(--color-complement)" }}
+            >
+              {saving ? "Saving…" : "Save"}
+            </button>
+          </div>
+        )}
+      </div>
+
+      <div
+        className="mt-3 h-2 rounded-full overflow-hidden"
+        style={{ background: "var(--color-bg-secondary)" }}
+      >
+        <div
+          className="h-full rounded-full transition-all duration-500"
+          style={{ width: `${pct}%`, background: "var(--color-complement)" }}
+        />
+      </div>
+    </motion.div>
+  );
+}
+
 // ─── Floating Bulk Bar ────────────────────────────────────────────────────────
 function BulkBar({ count, onApproveAll, onRejectAll, onCompleteAll, onClear, loading }) {
   return (
@@ -667,6 +821,16 @@ export default function VendorSubmissions({ campaign, onBack }) {
   const [selected, setSelected] = useState(new Set());
   const [bulkLoading, setBulkLoading] = useState(false);
   const [exporting, setExporting] = useState(false);
+  // This campaign's row from the API: wall target + "walls completed" (also restores the name on refresh).
+  const [info, setInfo] = useState(null);
+
+  useEffect(() => {
+    getCampaigns({ campaignId: campaign.id })
+      .then((res) => setInfo(res.Data?.find((c) => c.ID === campaign.id) ?? null))
+      .catch(() => {}); // the progress card just stays hidden
+  }, [campaign.id]);
+  const wallsDone = info?.Current_Number_of_Walls;
+  const campaignName = info?.Name ?? campaign.name;
 
   // silent = background re-check after a write (no full-page spinner).
   // Returns the fresh records, or null on failure.
@@ -936,7 +1100,7 @@ export default function VendorSubmissions({ campaign, onBack }) {
             >
               Campaign:{" "}
               <strong style={{ color: "var(--color-text-secondary)" }}>
-                {campaign.name}
+                {campaignName}
               </strong>
               <span
                 className="mx-1.5"
@@ -1007,7 +1171,7 @@ export default function VendorSubmissions({ campaign, onBack }) {
               >
                 Campaign:{" "}
                 <strong style={{ color: "var(--color-text-secondary)" }}>
-                  {campaign.name}
+                  {campaignName}
                 </strong>
                 <span
                   className="mx-1.5"
@@ -1111,6 +1275,8 @@ export default function VendorSubmissions({ campaign, onBack }) {
               loading={loading}
             />
           </motion.div>
+        ) : wallsDone != null ? (
+          <WallsProgress key={wallsDone} info={info} isAdmin={false} />
         ) : (
           <motion.div
             initial={{ opacity: 0, y: -8 }}
@@ -1152,6 +1318,15 @@ export default function VendorSubmissions({ campaign, onBack }) {
               {loading ? "—" : stats.total}
             </div>
           </motion.div>
+        )}
+
+        {isAdmin && info && (
+          <WallsProgress
+            key={wallsDone ?? "unset"}
+            info={info}
+            isAdmin
+            onSaved={(n) => setInfo((i) => ({ ...i, Current_Number_of_Walls: n }))}
+          />
         )}
 
         {/* ── Filters ── */}

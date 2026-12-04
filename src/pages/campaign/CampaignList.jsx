@@ -29,7 +29,6 @@ const EMPTY_FORM = {
   endDate: "",
   state: "",
   walls: "",
-  currentWalls: "", // edit only
   assignedUsers: [],
 };
 
@@ -173,7 +172,6 @@ export default function CampaignList() {
       endDate: c.endDate,
       state: c.state,
       walls: c.walls,
-      currentWalls: c.currentWalls ?? "",
       assignedUsers: c.assignedUsers || [],
     });
     setEditTarget(c);
@@ -183,8 +181,7 @@ export default function CampaignList() {
     e.preventDefault();
     setSubmitting(true);
     try {
-      const { currentWalls: _unused, ...fields } = form; // not accepted on create
-      const res = await createCampaign(fields);
+      const res = await createCampaign(form);
       if (res.Status) {
         toast.success(
           res.First_Code
@@ -207,14 +204,7 @@ export default function CampaignList() {
     e.preventDefault();
     setSubmitting(true);
     try {
-      // Send "walls done" only when it changed, so older APIs without the field are unaffected.
-      const { currentWalls, ...fields } = form;
-      const wallsDoneChanged = String(currentWalls) !== String(editTarget.currentWalls ?? "");
-      const res = await updateCampaign({
-        id: editTarget.id,
-        ...fields,
-        ...(wallsDoneChanged && { currentWalls }),
-      });
+      const res = await updateCampaign({ id: editTarget.id, ...form });
       if (res.Status) {
         toast.success("Campaign updated!");
         setEditTarget(null);
