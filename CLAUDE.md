@@ -129,6 +129,9 @@ src/
 - `Current_Number_of_Walls` ("walls completed") is a free number typed in by the Admin (any value, e.g. 110 on a
   100-wall campaign; not a target ratio, no progress bar), using the `WallsCompleted` card on the submissions page.
   Clients see the number read-only (only once it's set). `""` clears it (null).
+- Records may carry `Address` (reverse-geocoded by the backend: `Area`, `City`, `District`, `State`, `Pincode`,
+  `Full_Address`, …); older records have `null`. Read it with `getAddress()` (`utils/exportSubmissions.js`).
+  `WallLocation` shows it on submission cards (falls back to raw coordinates); the Excel export has address columns.
 
 ## Gotchas
 - ESLint uses `react-hooks` v7 (React Compiler rules): no setState called synchronously in an effect body, no ref

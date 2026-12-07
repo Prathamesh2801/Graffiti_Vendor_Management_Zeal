@@ -10,7 +10,12 @@ import { apiError } from "../../../api/api";
 import { getCampaigns, updateCampaign } from "../../../api/campaignApi";
 import { getUserFromStorage } from "../../../utils/userRoleLocalStorage";
 import { imageUrl } from "../../../utils/imageUrl";
-import { exportSubmissionsToExcel } from "../../../utils/exportSubmissions";
+import {
+  exportSubmissionsToExcel,
+  getAddress,
+  parseLatLng,
+  mapsUrl,
+} from "../../../utils/exportSubmissions";
 
 // ─── Status config ────────────────────────────────────────────────────────────
 const STATUS_META = {
@@ -181,6 +186,54 @@ function ImageLightbox({ src, onClose }) {
   );
 }
 
+// ─── Wall location: address (from the API) + coordinates + map link ──────────
+function WallLocation({ record }) {
+  const address = getAddress(record);
+  const [lat, lng] = parseLatLng(record.Location);
+  const map = mapsUrl(lat, lng);
+  const place = address && [address.Area, address.City, address.Pincode].filter(Boolean).join(", ");
+
+  return (
+    <div className="mt-1 text-xs min-w-0" style={{ color: "var(--color-text-muted)" }}>
+      {address ? (
+        <>
+          <p className="font-semibold truncate" style={{ color: "var(--color-text-secondary)" }}>
+            📍 {place || address.Full_Address}
+          </p>
+          {address.Full_Address && (
+            <p className="line-clamp-2 sm:truncate leading-snug" title={address.Full_Address}>
+              {address.Full_Address}
+            </p>
+          )}
+        </>
+      ) : (
+        <p className="truncate">
+          📍 {record.Location === "Vendor" ? "Manual / Vendor" : record.Location || "No location"}
+        </p>
+      )}
+      {(address || map) && lat != null && (
+        <p className="flex items-center gap-2 flex-wrap mt-0.5">
+          {address && (
+            <span className="font-mono text-[11px]">
+              {lat.toFixed(5)}, {lng.toFixed(5)}
+            </span>
+          )}
+          <a
+            href={map}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(e) => e.stopPropagation()}
+            className="font-semibold underline underline-offset-2"
+            style={{ color: "var(--color-primary)" }}
+          >
+            Open map
+          </a>
+        </p>
+      )}
+    </div>
+  );
+}
+
 // ─── Submission Card ──────────────────────────────────────────────────────────
 function SubmissionCard({
   record,
@@ -341,16 +394,7 @@ function SubmissionCard({
                 </span>
               </div>
 
-              {/* Location */}
-              <p
-                className="text-xs mt-0.5 truncate"
-                style={{ color: "var(--color-text-muted)" }}
-              >
-                📍{" "}
-                {record.Location === "Vendor"
-                  ? "Manual / Vendor"
-                  : record.Location}
-              </p>
+              <WallLocation record={record} />
 
               {/* Updated at — hidden on very small screens, shown on sm+ */}
               <p
@@ -878,7 +922,8 @@ export default function VendorSubmissions({ campaign, onBack }) {
       return (
         r.ID.toLowerCase().includes(q) ||
         r.User_ID.toLowerCase().includes(q) ||
-        (r.Location || "").toLowerCase().includes(q)
+        (r.Location || "").toLowerCase().includes(q) ||
+        (getAddress(r)?.Full_Address || "").toLowerCase().includes(q)
       );
     }
     return true;
@@ -928,7 +973,7 @@ export default function VendorSubmissions({ campaign, onBack }) {
     setExporting(true);
     try {
       const { submissions, photos } = await exportSubmissionsToExcel({
-        campaign,
+        campaign: { ...campaign, name: campaignName }, // real name even after a page refresh
         records: filtered,
         includeStatus: isAdmin,
         exportedBy: `${user?.username ?? "unknown"} (${isAdmin ? "Admin" : "Client"})`,
@@ -1287,7 +1332,7 @@ export default function VendorSubmissions({ campaign, onBack }) {
             </span>
             <input
               type="text"
-              placeholder="Search by ID, user, location…"
+              placeholder="Search by ID, user, address…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="w-full pl-9 pr-4 py-2.5 rounded-xl text-sm outline-none transition-all"

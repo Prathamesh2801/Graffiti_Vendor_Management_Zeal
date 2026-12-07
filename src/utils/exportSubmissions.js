@@ -12,21 +12,40 @@ function parseLatLng(location) {
   return Number.isFinite(lat) && Number.isFinite(lng) ? [lat, lng] : [null, null];
 }
 
-const mapsUrl = (lat, lng) => (lat == null ? "" : `https://maps.google.com/?q=${lat},${lng}`);
+export const mapsUrl = (lat, lng) => (lat == null ? "" : `https://maps.google.com/?q=${lat},${lng}`);
+export { parseLatLng };
+
+/** The wall's reverse-geocoded address ({ Area, City, Pincode, Full_Address, … }) or null.
+ *  Older records have none; tolerate a JSON string too. */
+export function getAddress(record) {
+  let a = record?.Address;
+  if (typeof a === "string") {
+    try {
+      a = JSON.parse(a);
+    } catch {
+      return null;
+    }
+  }
+  return a && typeof a === "object" ? a : null;
+}
 
 /** Pure: builds the rows for both sheets. Kept separate so it can be checked without a browser. */
 export function buildSubmissionSheets(records, { includeStatus }) {
   const subHeader = [
     "Sr No", "Submission ID", "Vendor",
     ...(includeStatus ? ["Status"] : []),
-    "Photos", "Latitude", "Longitude", "Google Maps", "Submitted On", "Last Updated", "Updated By",
+    "Photos", "Address", "Area", "City", "District", "State", "Pincode",
+    "Latitude", "Longitude", "Google Maps", "Submitted On", "Last Updated", "Updated By",
   ];
   const submissions = records.map((r, i) => {
     const [lat, lng] = parseLatLng(r.Location);
+    const a = getAddress(r) || {};
     return [
       i + 1, r.ID, r.User_ID,
       ...(includeStatus ? [r.Status] : []),
-      (r.Campaign_Images || []).length, lat, lng, mapsUrl(lat, lng),
+      (r.Campaign_Images || []).length,
+      a.Full_Address || "", a.Area || "", a.City || "", a.District || "", a.State || "", a.Pincode || "",
+      lat, lng, mapsUrl(lat, lng),
       fmtDate(r.Created_AT), fmtDate(r.Updated_AT), r.Updated_BY || "",
     ];
   });
@@ -34,7 +53,7 @@ export function buildSubmissionSheets(records, { includeStatus }) {
   const photoHeader = [
     "Sr No", "Submission ID", "Vendor", "Photo ID",
     ...(includeStatus ? ["Photo Status"] : []),
-    "Latitude", "Longitude", "Google Maps", "Placed By", "Photo Link",
+    "Address", "Latitude", "Longitude", "Google Maps", "Placed By", "Photo Link",
   ];
   const photos = records.flatMap((r) =>
     (r.Campaign_Images || []).map((img) => {
@@ -42,7 +61,7 @@ export function buildSubmissionSheets(records, { includeStatus }) {
       return [
         r.ID, r.User_ID, img.ID,
         ...(includeStatus ? [img.Status] : []),
-        lat, lng, mapsUrl(lat, lng), img.Placed_BY || "", imageUrl(img.Wall_Image),
+        getAddress(r)?.Full_Address || "", lat, lng, mapsUrl(lat, lng), img.Placed_BY || "", imageUrl(img.Wall_Image),
       ];
     }),
   ).map((row, i) => [i + 1, ...row]);
