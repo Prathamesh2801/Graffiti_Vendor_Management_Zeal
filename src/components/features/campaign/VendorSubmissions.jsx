@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { FileText } from "lucide-react";
 import toast from "react-hot-toast";
 import {
   getSubmissions,
@@ -8,6 +9,8 @@ import {
 } from "../../../api/submissionApi";
 import { apiError } from "../../../api/api";
 import { getCampaigns, updateCampaign } from "../../../api/campaignApi";
+import ReportDrawer from "./ReportDrawer";
+import ReportsPanel from "./ReportsPanel";
 import { getUserFromStorage } from "../../../utils/userRoleLocalStorage";
 import { imageUrl } from "../../../utils/imageUrl";
 import {
@@ -730,6 +733,26 @@ function WallsCompleted({ info, isAdmin, onSaved }) {
   );
 }
 
+// ─── "PDF Report" header button (Admin); shows how many reports are still building ──
+function PdfReportButton({ active, onClick }) {
+  return (
+    <button
+      onClick={onClick}
+      title="Create a PDF report of this campaign"
+      className="flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold text-white cursor-pointer transition-all hover:opacity-90"
+      style={{ background: "var(--color-primary)" }}
+    >
+      <FileText size={16} strokeWidth={2.25} />
+      PDF Report
+      {active > 0 && (
+        <span className="min-w-5 h-5 px-1.5 rounded-full text-[11px] font-bold flex items-center justify-center bg-white/25">
+          {active}
+        </span>
+      )}
+    </button>
+  );
+}
+
 // ─── Floating Bulk Bar ────────────────────────────────────────────────────────
 function BulkBar({ count, onApproveAll, onRejectAll, onCompleteAll, onClear, loading }) {
   return (
@@ -813,6 +836,10 @@ export default function VendorSubmissions({ campaign, onBack }) {
   const [exporting, setExporting] = useState(false);
   // This campaign's row from the API: wall target + "walls completed" (also restores the name on refresh).
   const [info, setInfo] = useState(null);
+  // PDF reports (Admin): drawer open, bump to reload the list after queuing, reports still building.
+  const [reportOpen, setReportOpen] = useState(false);
+  const [reportReload, setReportReload] = useState(0);
+  const [activeReports, setActiveReports] = useState(0);
 
   useEffect(() => {
     getCampaigns({ campaignId: campaign.id })
@@ -1103,20 +1130,25 @@ export default function VendorSubmissions({ campaign, onBack }) {
             </p>
           </div>
 
-          {/* Mobile: View Map button full width */}
-          <a
-            href={`#/geo?Campaign_ID=${campaign.id}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="sm:hidden flex items-center justify-center gap-2 w-full px-4 py-2 rounded-xl text-sm font-semibold border transition-all"
-            style={{
-              background: "var(--color-bg-card)",
-              borderColor: "var(--color-border)",
-              color: "var(--color-text-secondary)",
-            }}
-          >
-            📍 View Map
-          </a>
+          {/* Mobile: View Map (+ PDF Report for admins) full width */}
+          <div className={`sm:hidden grid gap-2 ${isAdmin ? "grid-cols-2" : "grid-cols-1"}`}>
+            <a
+              href={`#/geo?Campaign_ID=${campaign.id}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center justify-center gap-2 w-full px-4 py-2 rounded-xl text-sm font-semibold border transition-all"
+              style={{
+                background: "var(--color-bg-card)",
+                borderColor: "var(--color-border)",
+                color: "var(--color-text-secondary)",
+              }}
+            >
+              📍 View Map
+            </a>
+            {isAdmin && (
+              <PdfReportButton active={activeReports} onClick={() => setReportOpen(true)} />
+            )}
+          </div>
 
           {/* Desktop header: single flex row */}
           <div className="hidden sm:flex items-center gap-3 flex-wrap">
@@ -1195,6 +1227,10 @@ export default function VendorSubmissions({ campaign, onBack }) {
             >
               📍 View Map
             </a>
+
+            {isAdmin && (
+              <PdfReportButton active={activeReports} onClick={() => setReportOpen(true)} />
+            )}
 
             <div
               className="w-px h-5"
@@ -1317,6 +1353,15 @@ export default function VendorSubmissions({ campaign, onBack }) {
             info={info}
             isAdmin
             onSaved={(n) => setInfo((i) => ({ ...i, Current_Number_of_Walls: n }))}
+          />
+        )}
+
+        {isAdmin && (
+          <ReportsPanel
+            campaignId={campaign.id}
+            campaignName={campaignName}
+            reloadSignal={reportReload}
+            onActiveChange={setActiveReports}
           />
         )}
 
@@ -1602,6 +1647,24 @@ export default function VendorSubmissions({ campaign, onBack }) {
 
         {selectedVisible.length > 0 && <div className="h-20" />}
       </div>
+
+      {/* ── New PDF report drawer ── */}
+      <AnimatePresence>
+        {isAdmin && reportOpen && (
+          <ReportDrawer
+            campaign={{ ...campaign, name: campaignName }}
+            selectedIds={selectedVisible}
+            initialStatus={filterStatus !== "All" ? filterStatus : null}
+            initialFrom={dateFrom}
+            initialTo={dateTo}
+            onClose={() => setReportOpen(false)}
+            onQueued={() => {
+              setReportOpen(false);
+              setReportReload((n) => n + 1);
+            }}
+          />
+        )}
+      </AnimatePresence>
 
       {/* ── Floating Bulk Bar ── */}
       <AnimatePresence>

@@ -133,6 +133,16 @@ src/
   `Full_Address`, …); older records have `null`. Read it with `getAddress()` (`utils/exportSubmissions.js`).
   `WallLocation` shows it on submission cards (falls back to raw coordinates); the Excel export has address columns.
 
+### PDF reports (Admin only, one campaign at a time)
+- `api/reportApi.js` → `Report/report.php` (**accepts JSON on POST**, the one exception). A request is only queued;
+  the backend's report worker (`php worker/report_worker.php`, or `--drain` from a scheduler) builds it:
+  `Pending → Working → Done` (`Pdf_Url`) or `Failed` (retry with PUT). Without the worker, reports stay Pending.
+- UI on the submissions page: "📄 PDF Report" header button → `ReportDrawer` (presets "Client copy" = no vendor
+  mobile numbers, Completed walls, approved photos / "Internal"; walls by status or the walls ticked on the page;
+  photo date range pre-filled from the page filters; checkboxes drawn from `GET ?options=1`). `ReportsPanel` lists
+  the campaign's reports and polls every 4 s only while one is Pending/Working.
+- `Pdf_Url` needs no login and never expires, so "Copy link" can go to a client; say so wherever it's shared.
+
 ## Gotchas
 - ESLint uses `react-hooks` v7 (React Compiler rules): no setState called synchronously in an effect body, no ref
   reads during render, no components defined inside components. Initial-load `fetchX()` calls in effects are allowed.
