@@ -40,6 +40,10 @@ export default defineConfig({
       },
 
       workbox: {
+        // The SPA fallback answers every same-origin page navigation with the cached index.html.
+        // On production the PHP API shares the origin (/API/...), so opening a report's Pdf_Url
+        // (Report/download.php) showed a blank app page until a hard reload. Let those through.
+        navigateFallbackDenylist: [/^\/API\//i, /\.php/i],
         cleanupOutdatedCaches: true,
         clientsClaim: true,
         skipWaiting: true,
