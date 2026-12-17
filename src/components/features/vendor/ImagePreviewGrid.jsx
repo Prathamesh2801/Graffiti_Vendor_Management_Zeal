@@ -1,4 +1,5 @@
 import { motion, AnimatePresence } from "framer-motion";
+import { X } from "lucide-react";
 
 export default function ImagePreviewGrid({ images, onRemove }) {
   return (
@@ -11,7 +12,7 @@ export default function ImagePreviewGrid({ images, onRemove }) {
             color: "var(--color-text-secondary)",
           }}
         >
-          Selected Images
+          Your Photos
         </span>
         <span
           className="text-xs font-bold"
@@ -20,7 +21,7 @@ export default function ImagePreviewGrid({ images, onRemove }) {
             color: "var(--color-primary)",
           }}
         >
-          {images.length} image{images.length !== 1 ? "s" : ""}
+          {images.length} photo{images.length !== 1 ? "s" : ""}
         </span>
       </div>
 
@@ -49,27 +50,19 @@ export default function ImagePreviewGrid({ images, onRemove }) {
                 className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
               />
 
-              {/* Overlay on hover */}
-              <motion.div
-                className="absolute inset-0 flex items-start justify-end p-1.5"
-                initial={{ opacity: 0 }}
-                whileHover={{ opacity: 1 }}
-                style={{ background: "rgba(26,26,46,0.3)" }}
-              >
-                {onRemove && (
-                  <motion.button
-                    type="button"
-                    whileHover={{ scale: 1.1 }}
-                    whileTap={{ scale: 0.9 }}
-                    onClick={() => onRemove && onRemove(item.id)}
-                    aria-label="Remove image"
-                    className="w-7 h-7 rounded-full flex items-center justify-center text-white text-base font-bold leading-none"
-                    style={{ background: "rgba(201,42,42,0.9)" }}
-                  >
-                    ×
-                  </motion.button>
-                )}
-              </motion.div>
+              {/* Always visible: phones have no hover */}
+              {onRemove && (
+                <button
+                  type="button"
+                  onClick={() => onRemove(item.id)}
+                  aria-label={`Remove photo ${index + 1}`}
+                  className="absolute right-0 top-0 p-1.5"
+                >
+                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-danger text-white shadow active:scale-90">
+                    <X size={16} strokeWidth={3} />
+                  </span>
+                </button>
+              )}
 
               {/* Index badge */}
               <div

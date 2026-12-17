@@ -11,6 +11,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: "autoUpdate",
+      injectRegister: false, // registered in src/utils/appUpdate.js, which also decides when to reload
 
       includeAssets: ["favicon.svg"],
 

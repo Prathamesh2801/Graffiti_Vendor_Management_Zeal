@@ -6,12 +6,13 @@ import SubmissionList from "../../components/features/vendor/SubmissionList";
 import AddImagesModal from "../../components/features/vendor/AddImagesModal";
 import { getVendorRecords } from "../../api/vendorApi";
 import { patchQueueItem } from "../../utils/offlineQueue";
+import { clearDraft, readDraft, startDraft } from "../../utils/photoDraft";
 import { useOfflineSync } from "../../hooks/useOfflineSync";
 import { nudgeInstallOnce } from "../../utils/pwaPrompt";
 
 const RECORDS_CACHE_KEY = "vendor_records_cache";
 const STEP_ORDER = ["campaign", "upload", "records"];
-const stepLabels = ["Graffiti", "Upload"];
+const stepLabels = ["Graffiti", "Photos"];
 
 const pageVariants = {
   initial: (direction) => ({
@@ -36,12 +37,16 @@ const pageVariants = {
 // Vendor flow: records list → enter graffiti code → upload images.
 // Offline queue + sync live in useOfflineSync; this component only orchestrates steps.
 export default function VendorDashboard() {
-  const [step, setStep] = useState("records");
+  // The phone may close the app while its camera is open: reopen where the vendor was.
+  const [draft] = useState(readDraft);
+  const [step, setStep] = useState(draft?.type === "new" ? "upload" : "records");
   const [direction, setDirection] = useState(1);
-  const [campaignCode, setCampaignCode] = useState("");
+  const [campaignCode, setCampaignCode] = useState(draft?.code ?? "");
   const [campaignError, setCampaignError] = useState("");
   const [editingRecord, setEditingRecord] = useState(null);
-  const [addImageRecord, setAddImageRecord] = useState(null);
+  const [addImageRecord, setAddImageRecord] = useState(
+    draft?.type === "add" ? { ID: draft.id } : null,
+  );
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -50,6 +55,7 @@ export default function VendorDashboard() {
 
   const goToStep = (nextStep) => {
     if (step === "records" && nextStep === "upload") return;
+    if (step === "upload") clearDraft(); // submitted or left
     setDirection(STEP_ORDER.indexOf(nextStep) > STEP_ORDER.indexOf(step) ? 1 : -1);
     setStep(nextStep);
   };
@@ -98,6 +104,7 @@ export default function VendorDashboard() {
       return;
     }
     setCampaignError("");
+    if (!editingRecord) startDraft({ type: "new", code: campaignCode });
     goToStep("upload");
   };
 
@@ -147,7 +154,7 @@ export default function VendorDashboard() {
           >
             {step === "records" && "Records"}
             {step === "campaign" && "Graffiti Code"}
-            {step === "upload" && "Upload Images"}
+            {step === "upload" && "Take Photos"}
           </h2>
         </div>
 
@@ -481,7 +488,10 @@ export default function VendorDashboard() {
                   goToStep("campaign");
                 }}
                 onSubmit={markAsReady}
-                onAddImages={(record) => setAddImageRecord(record)}
+                onAddImages={(record) => {
+                  startDraft({ type: "add", id: record.ID });
+                  setAddImageRecord(record);
+                }}
               />
             </motion.div>
           )}
@@ -489,7 +499,10 @@ export default function VendorDashboard() {
           {addImageRecord && (
             <AddImagesModal
               record={addImageRecord}
-              onClose={() => setAddImageRecord(null)}
+              onClose={() => {
+                clearDraft();
+                setAddImageRecord(null);
+              }}
               onUploaded={() => {
                 fetchRecords(); // refresh API data
               }}

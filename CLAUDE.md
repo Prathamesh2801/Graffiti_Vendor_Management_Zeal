@@ -88,7 +88,14 @@ src/
    or items enqueued meanwhile are lost.
 5. `SubmissionList` merges `queue` (shown as offline cards) with server `records`. It renders from props, so don't
    re-introduce `key={refreshKey}` remounts.
-- Images are compressed client-side (`compressImage`: max 1200px wide, JPEG 0.7) in both `UploadForm` and `AddImagesModal`.
+- Photos come **only from the phone's camera**: no gallery, file picker or drag-and-drop. `CameraCapture.jsx` (used by
+  `UploadForm` and `AddImagesModal`) opens the native camera with `<input capture="environment">`, compresses the shot
+  (`compressImage`: max 1200px wide, JPEG 0.7) and shows it full screen with Retake / Use Photo. One shot per trip.
+  Browsers without `capture` (all desktops, DevTools phone mode too) would open a file picker, so they get a
+  "use your phone" message. Test on a real phone.
+- Phones may kill the app while the camera is open. `utils/photoDraft.js` keeps the unsubmitted photos (IndexedDB key
+  `draft`) and the step they belong to; `VendorDashboard` reopens there. Start it when entering the step, clear it
+  when leaving or after a successful upload. Editing a failed queue item is not drafted (its photos are in the queue).
 - Blob URLs: create them in `useMemo` and revoke them in effect cleanup, never in render.
 - The online/sync status reaches the Header via `useOutletContext().setVendorMeta`.
 - Location is fetched automatically on the upload step (`UploadForm`); the browser remembers the vendor's
@@ -146,6 +153,9 @@ src/
 ## Gotchas
 - ESLint uses `react-hooks` v7 (React Compiler rules): no setState called synchronously in an effect body, no ref
   reads during render, no components defined inside components. Initial-load `fetchX()` calls in effects are allowed.
+- Auto-update: `utils/appUpdate.js` registers the SW, checks for a new build on resume / online / every 30 min, and
+  reloads once it's in place, but only when hidden or untouched for 60 s, with nothing typed recently and no
+  `useHoldUpdates()` / `holdUpdates()` active. Any new screen with unsaved work (or an upload) must take a hold.
 - `PWA` registerType is `autoUpdate`. `/Vendor/dashboard.php` is `NetworkOnly` in workbox; keep API calls out of
   the SW caches.
 - `UserAuth` and `CampaignList` paginate/sort/filter on the client (full list fetched). Move this to the server once

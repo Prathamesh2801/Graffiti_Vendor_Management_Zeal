@@ -496,7 +496,7 @@ function RecordCard({ record, index, onEdit, onSubmit, onAddImages }) {
                 style={{ background: "var(--color-primary)" }}
               >
                 <ImagePlus size={13} />
-                Add More Images
+                Add More Photos
               </motion.button>
             )}
 

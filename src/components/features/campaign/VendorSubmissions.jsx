@@ -13,6 +13,7 @@ import ReportDrawer from "./ReportDrawer";
 import ReportsPanel from "./ReportsPanel";
 import { getUserFromStorage } from "../../../utils/userRoleLocalStorage";
 import { imageUrl } from "../../../utils/imageUrl";
+import { useHoldUpdates } from "../../../utils/appUpdate";
 import {
   exportSubmissionsToExcel,
   getAddress,
@@ -969,6 +970,7 @@ export default function VendorSubmissions({ campaign, onBack }) {
   const selectedVisible = filtered
     .filter((r) => selected.has(r.ID))
     .map((r) => r.ID);
+  useHoldUpdates(selectedVisible.length > 0 || bulkLoading);
   const allSelected =
     filtered.length > 0 && selectedVisible.length === filtered.length;
   const someSelected = selectedVisible.length > 0 && !allSelected;

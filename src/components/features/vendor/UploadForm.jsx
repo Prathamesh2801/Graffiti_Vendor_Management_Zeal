@@ -1,9 +1,17 @@
 import { useState, useRef, useCallback, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import CameraCapture from "./CameraCapture";
 import ImagePreviewGrid from "./ImagePreviewGrid";
 import { getImages, saveImages } from "../../../utils/indexedDB";
-import { compressImage } from "../../../utils/compressImage";
 import { enqueue, patchQueueItem } from "../../../utils/offlineQueue";
+import { loadDraftPhotos, patchDraft, readDraft, saveDraftPhotos } from "../../../utils/photoDraft";
+import { useHoldUpdates } from "../../../utils/appUpdate";
+
+const toItem = (file) => ({
+  id: `${Date.now()}-${Math.random()}`,
+  file,
+  preview: URL.createObjectURL(file),
+});
 
 /* ─────────────────────────────────────────────────
    Geolocation helper
@@ -150,16 +158,18 @@ export default function UploadForm({
   editingRecord,
 }) {
   const [images, setImages] = useState([]); // { id, file, preview }
-  const [dragOver, setDragOver] = useState(false);
   // Editing a queued record: start with its saved location (form remounts per edit).
-  const initialGeo = editingRecord?.geoLocation || editingRecord?.Location || null;
+  // Photos restored after the phone closed the app keep the location they were taken at.
+  const [draft] = useState(() => (editingRecord ? null : readDraft()));
+  const initialGeo =
+    editingRecord?.geoLocation || editingRecord?.Location || (draft?.count && draft.geo) || null;
   const [geoStatus, setGeoStatus] = useState(initialGeo ? "ok" : "idle");
   const [geoCoords, setGeoCoords] = useState(initialGeo);
   const [geoError, setGeoError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
-  const fileInputRef = useRef(null);
   const isEditMode = !!editingRecord;
+  useHoldUpdates();
 
   // Free preview blob URLs when the form unmounts.
   const imagesRef = useRef(images);
@@ -178,6 +188,7 @@ export default function UploadForm({
     try {
       const coords = await getGeoLocation();
       setGeoCoords(coords);
+      patchDraft({ geo: coords });
       setGeoStatus("ok");
     } catch (err) {
       setGeoStatus("error");
@@ -215,53 +226,27 @@ export default function UploadForm({
   }, []); // eslint-disable-line react-hooks/exhaustive-deps -- once per opening of the upload step
 
   useEffect(() => {
-    if (editingRecord?.imageIds) {
-      getImages(editingRecord.imageIds).then((files) => {
-        const mapped = files.map((file) => ({
-          id: `${Date.now()}-${Math.random()}`,
-          file,
-          preview: URL.createObjectURL(file),
-        }));
-        setImages(mapped);
-      });
-    }
-  }, [editingRecord]);
+    const saved = editingRecord?.imageIds
+      ? getImages(editingRecord.imageIds)
+      : draft?.count
+        ? loadDraftPhotos()
+        : null;
+    let cancelled = false;
+    saved?.then((files) => !cancelled && setImages(files.map(toItem)));
+    return () => {
+      cancelled = true;
+    };
+  }, [editingRecord, draft]);
 
 
-
-  const addFiles = async (files) => {
-    const accepted = Array.from(files).filter((f) =>
-      f.type.startsWith("image/"),
-    );
-
-    const compressed = await Promise.all(
-      accepted.map((file) => compressImage(file)),
-    );
-
-    const newItems = compressed.map((file) => ({
-      id: `${Date.now()}-${Math.random()}`,
-      file,
-      preview: URL.createObjectURL(file),
-    }));
-
-    setImages((prev) => [...prev, ...newItems]);
+  const updateImages = (next) => {
+    setImages(next);
+    if (!isEditMode) saveDraftPhotos(next.map((i) => i.file));
   };
-
+  const addPhoto = (file) => updateImages([...images, toItem(file)]);
   const removeImage = (id) => {
-    // 🔒 BLOCK removing images in edit mode
-    // if (isEditMode) return;
-
-    setImages((prev) => {
-      const item = prev.find((i) => i.id === id);
-      if (item) URL.revokeObjectURL(item.preview);
-      return prev.filter((i) => i.id !== id);
-    });
-  };
-
-  const onDrop = (e) => {
-    e.preventDefault();
-    setDragOver(false);
-    addFiles(e.dataTransfer.files);
+    URL.revokeObjectURL(images.find((i) => i.id === id)?.preview);
+    updateImages(images.filter((i) => i.id !== id));
   };
 
   /* ── Submit ── */
@@ -368,7 +353,7 @@ export default function UploadForm({
             color: "var(--color-secondary)",
           }}
         >
-          {isEditMode ? "Fix Submission" : "Upload Images"}
+          {isEditMode ? "Fix Submission" : "Take Photos"}
         </h2>
 
         {isEditMode && (
@@ -387,7 +372,7 @@ export default function UploadForm({
           >
             {campaignCode}
           </span>
-          {" · "}Upload your wall images. At least 1 required.
+          {" · "}Photograph the wall. At least 1 photo required.
         </p>
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
@@ -399,106 +384,7 @@ export default function UploadForm({
             onFetch={isEditMode ? null : fetchGeo}
           />
 
-          {/* Drop zone */}
-          <motion.div
-            className="border-2 border-dashed rounded-xl p-8 flex flex-col items-center gap-3 cursor-pointer select-none transition-colors duration-200 outline-none"
-            style={{
-              borderColor: dragOver
-                ? "var(--color-primary)"
-                : "var(--color-border-strong)",
-              background: dragOver
-                ? "var(--color-primary-50)"
-                : "var(--color-bg)",
-            }}
-            animate={dragOver ? { scale: 1.01 } : { scale: 1 }}
-            onDragOver={(e) => {
-              // if (isEditMode) return;
-              e.preventDefault();
-              setDragOver(true);
-            }}
-            onDragLeave={() => setDragOver(false)}
-            // onDrop={(e) => {
-            //   if (isEditMode) return;
-            //   onDrop(e);
-            // }}
-            onDrop={onDrop}
-            // onClick={() => {
-            //   if (!isEditMode) fileInputRef.current?.click();
-            // }}
-            onClick={() => fileInputRef.current?.click()}
-            role="button"
-            tabIndex={0}
-            onKeyDown={(e) =>
-              e.key === "Enter" && !isEditMode && fileInputRef.current?.click()
-            }
-            whileHover={{ borderColor: "var(--color-primary)" }}
-          >
-            <motion.div
-              animate={
-                dragOver ? { scale: 1.15, rotate: 5 } : { scale: 1, rotate: 0 }
-              }
-              transition={{ type: "spring", stiffness: 300 }}
-            >
-              <svg width="48" height="48" viewBox="0 0 48 48" fill="none">
-                <rect
-                  x="4"
-                  y="8"
-                  width="40"
-                  height="32"
-                  rx="6"
-                  stroke="var(--color-primary-light)"
-                  strokeWidth="2.5"
-                />
-                <circle
-                  cx="15"
-                  cy="20"
-                  r="3.5"
-                  stroke="var(--color-primary-light)"
-                  strokeWidth="2.5"
-                />
-                <path
-                  d="M4 32l10-10 8 8 6-6 16 14"
-                  stroke="var(--color-primary-light)"
-                  strokeWidth="2.5"
-                  strokeLinejoin="round"
-                />
-                <path
-                  d="M33 15v8M29 19h8"
-                  stroke="var(--color-primary)"
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                />
-              </svg>
-            </motion.div>
-            <div className="text-center">
-              <p
-                className="font-bold text-sm"
-                style={{
-                  fontFamily: "var(--font-display)",
-                  color: "var(--color-text-primary)",
-                }}
-              >
-                {isEditMode
-                  ? "You can update images (add/remove)"
-                  : "Drop images here or click to browse"}
-              </p>
-              <p
-                className="text-xs mt-0.5"
-                style={{ color: "var(--color-text-muted)" }}
-              >
-                {images.length} added · JPG, PNG, WEBP · Min 1 image
-              </p>
-            </div>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              multiple
-              hidden
-              // disabled={isEditMode} // 🔒 important
-              onChange={(e) => addFiles(e.target.files)}
-            />
-          </motion.div>
+          <CameraCapture count={images.length} onAdd={addPhoto} disabled={submitting} />
 
           {/* Preview grid */}
           <AnimatePresence>
@@ -510,7 +396,6 @@ export default function UploadForm({
               >
                 <ImagePreviewGrid
                   images={images}
-                  // onRemove={isEditMode ? null : removeImage}
                   onRemove={removeImage}
                 />
               </motion.div>

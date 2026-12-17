@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { uploadVendorImages } from "../api/vendorApi";
 import { getImages, deleteImages } from "../utils/indexedDB";
+import { holdUpdates } from "../utils/appUpdate";
 import { readQueue, removeFromQueue, patchQueueItem } from "../utils/offlineQueue";
 
 /**
@@ -24,6 +25,7 @@ export function useOfflineSync() {
   const sync = useCallback(async () => {
     if (lock.current) return 0;
     lock.current = true;
+    const releaseUpdates = holdUpdates(); // a reload mid-upload would send the same wall twice
     setSyncing(true);
     let uploaded = 0;
 
@@ -61,6 +63,7 @@ export function useOfflineSync() {
       }
     } finally {
       lock.current = false;
+      releaseUpdates();
       setSyncing(false);
       refresh();
     }
